@@ -1,1 +1,1 @@
-# spb-announce
+# spb-announce .github/workflows/announce.yml

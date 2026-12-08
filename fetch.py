@@ -1,6 +1,7 @@
 import re, sys, datetime as dt
 from html import escape
 from pathlib import Path
+from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
@@ -39,15 +40,25 @@ for li in soup.find_all("li"):
     key = m.group(1) if m else "9999-99-99"
     place = li.find("a", href=re.compile(r"seeker\?place=(?!group)"))
     place = place.get_text(" ", strip=True) if place else ""
-    items.append((key, title, when, place, lead, link))
+    img = ""
+    tag = li.find("img")
+    if tag:
+        src = tag.get("src") or tag.get("data-src") or tag.get("data-original") or ""
+        if src and not src.startswith("data:"):
+            img = urljoin(url, src.strip())
+    items.append((key, title, when, place, lead, link, img))
 
 items.sort(key=lambda x: x[0])
 if not items:
     print("Новых анонсов нет")
     sys.exit(0)
 
+for old in OUT.glob("*"):
+    if old.is_file():
+        old.unlink()
+
 new_links = []
-for i, (key, title, when, place, lead, link) in enumerate(items, 1):
+for i, (key, title, when, place, lead, link, img) in enumerate(items, 1):
     parts = [f"<b>{escape(title)}</b>"]
     if when:
         parts.append(escape(when))
@@ -58,8 +69,10 @@ for i, (key, title, when, place, lead, link) in enumerate(items, 1):
     parts.append(f'\n<a href="{escape(link, quote=True)}">Подробнее</a>')
     text = "\n".join(parts)[:4000]
     (OUT / f"{i:03d}.html").write_text(text, encoding="utf-8")
+    if img:
+        (OUT / f"{i:03d}.img").write_text(img, encoding="utf-8")
     new_links.append(link)
 
 with SENT.open("a") as f:
     f.write("\n".join(new_links) + "\n")
-print(f"Сохранено анонсов: {len(items)}")
+print(f"Сохранено анонсов: {len(items)}, с картинками: {sum(1 for x in items if x[6])}")

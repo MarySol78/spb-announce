@@ -1,6 +1,7 @@
 import re, sys, datetime as dt
 from html import escape
 from pathlib import Path
+from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
@@ -39,7 +40,9 @@ for li in soup.find_all("li"):
     key = m.group(1) if m else "9999-99-99"
     place = li.find("a", href=re.compile(r"seeker\?place=(?!group)"))
     place = place.get_text(" ", strip=True) if place else ""
-    items.append((key, title, when, place, lead, link))
+    img = li.find("img", src=True)
+    img_url = urljoin(url, img["src"].strip()) if img else ""
+    items.append((key, title, when, place, lead, link, img_url))
 
 items.sort(key=lambda x: x[0])
 if not items:
@@ -47,7 +50,7 @@ if not items:
     sys.exit(0)
 
 new_links = []
-for i, (key, title, when, place, lead, link) in enumerate(items, 1):
+for i, (key, title, when, place, lead, link, img_url) in enumerate(items, 1):
     parts = [f"<b>{escape(title)}</b>"]
     if when:
         parts.append(escape(when))
@@ -58,8 +61,10 @@ for i, (key, title, when, place, lead, link) in enumerate(items, 1):
     parts.append(f'\n<a href="{escape(link, quote=True)}">Подробнее</a>')
     text = "\n".join(parts)[:4000]
     (OUT / f"{i:03d}.html").write_text(text, encoding="utf-8")
+    if img_url:
+        (OUT / f"{i:03d}.img").write_text(img_url, encoding="utf-8")
     new_links.append(link)
 
 with SENT.open("a") as f:
     f.write("\n".join(new_links) + "\n")
-print(f"Сохранено анонсов: {len(items)}")
+print(f"Сохранено анонсов: {len(items)}, с картинками: {sum(1 for x in items if x[6])}")

@@ -25,7 +25,7 @@ jobs:
       - name: Archive and commit
         run: |
           mkdir -p posts/sent
-          mv posts/current/*.html posts/sent/ 2>/dev/null || true
+          v posts/current/* posts/sent/ 2>/dev/null || true
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add -A
